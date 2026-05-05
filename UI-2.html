@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NearMART</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="UI-2.css">
+</head>
+<body>
+
+    <div class="promo-banner">
+        <div>
+            <div class="textlogo">
+                <span><h2 class="text1">Near</h2><h2 class="text2">MART</h2></span>
+                <img src="logo.png" class="logo">
+            </div>
+            <p>"Free Shipping"</p>
+        </div>
+        <header>Extra 10% Off</header>
+        <span class="promo-banner-img">
+            <img src="products.png" alt="images">
+        </span>
+    </div>
+
+    <main>
+        <section id="home" class="section">
+            <div class="container">
+                <h2>Bringing Your Local Market to You.</h2>
+                <a href="#daily-products" class="btn">Shop Now</a>
+            </div>
+        </section>
+
+        <section id="nearbyShops" class="section">
+    <div class="container">
+        <h2>Nearby Products, Just a Search Away</h2>
+        <div class="shops-list"  id="nearby-shops-grid"></div>
+    </div>
+</section>
+
+        <section id="daily-products" class="section">
+            <div class="container">
+                <h3>Discover Local Essentials at Your Fingertips!</h3>
+                <div class="product-grid" id="daily-products-grid">
+                </div>
+            </div>
+        </section>
+
+        <section id="about-us" class="section">
+            <div class="container">
+                <h2>About Us</h2>
+                <p>
+                    We are committed to providing our customers with the best shopping
+                    experience, offering a wide range of products and exceptional customer
+                    service.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <div class="footer">
+        <a href="UI-2.html">
+            <div class="footer-icon"><i class="fas fa-home"></i><p>Home</p></div>
+        </a>
+
+        <a href="UI-2ProductListing.html">
+            <div class="footer-icon"><i class="fas fa-shopping-bag"></i><p>Products</p></div>
+        </a>
+        
+        <a href="Cart.html">
+            <div class="footer-icon"><i class="fas fa-shopping-cart"></i><p>Cart</p></div>
+        </a>
+
+        <a>
+        <div class="footer-icon" id="profileIcon"><i class="fas fa-user"></i><p>Profile</p></div>
+        </a>
+    </div>
+
+        <div id="userProfileModal">
+            <div style="display: flex;flex-direction: column;justify-content: left; align-items: center;">
+                <span id="closeProfileModal">&times;</span>
+                <h1>User Profile</h1>
+                <div class="details-fields" style="display:flex; flex-direction:column; border: 2px solid transparent; padding:10px;">
+                <label><strong>Email: </strong><span style="font-size: smaller;" id="userEmail"> Not logged in</span></label>
+                <label><strong>UID: </strong><span style=" font-size: smaller;" id="userUID"></span></label>
+                <label><strong>City: </strong><input type="text" id="userCity" placeholder="Enter your city" style="width:100%; padding:4px; border:2px solid rgb(56, 56, 56); border-radius: 5px;"></label>
+                <label><strong>Phone: </strong><input type="text" id="userPhone" placeholder="Enter your phone number" style="width:100%; padding:4px; border:2px solid rgb(56, 56, 56); border-radius: 5px;"></label>
+                </div>
+                <button id="updateInfoBtn" style="margin-top:20px; padding:10px 20px;">Update Info</button>
+                <button id="logoutBtn" style="margin-top:20px; padding:10px 20px;">Logout</button>
+            </div>
+        </div>
+
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+<script type="module">
+
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js';
+    import { getFirestore, collection, getDocs, doc, updateDoc, setDoc, arrayUnion, getDoc, query, where, orderBy, limit } from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js';
+    const firebaseConfig = {
+        apiKey: "AIzaSyAPLEIol1mgnMs4VDAeRmMTFkH2JeOFT1U",
+        authDomain: "nearmart-2ff64.firebaseapp.com",
+        projectId: "nearmart-2ff64",
+        storageBucket: "nearmart-2ff64.appspot.com",
+        messagingSenderId: "342104031673",
+        appId: "1:342104031673:web:e02b3ca254dfdd0434f668"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+        const profileBtn = document.getElementById("profileIcon");
+        const modal = document.getElementById("userProfileModal");
+        const closeModal = document.getElementById("closeProfileModal");
+        const logoutBtn = document.getElementById("logoutBtn");
+
+        // Listen for auth state changes
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                // Display user info if logged in
+                document.getElementById("userEmail").textContent = user.email;
+                document.getElementById("userUID").textContent = user.uid;
+
+            const userDoc = await getDoc(doc(db, "customers", user.uid));
+            if (userDoc.exists()) {
+                document.getElementById("userCity").value = userDoc.data().address?.city || "";
+                document.getElementById("userPhone").value = userDoc.data().phone || "";
+            }
+
+            document.getElementById("updateInfoBtn").addEventListener("click", async () => {
+                const newCity = document.getElementById("userCity").value.trim();
+                const newPhone = document.getElementById("userPhone").value.trim();
+
+                await updateDoc(doc(db, "customers", user.uid), {
+                    "address.city": newCity || "",
+                    "phone": newPhone || ""
+                });
+                alert("Information updated successfully!");
+            });
+
+                // Open modal when profile icon is clicked
+                profileBtn.addEventListener("click", () => {
+                    modal.style.display = "flex"; // Show profile modal
+                });
+
+                // Logout functionality
+                logoutBtn.addEventListener("click", () => {
+                    auth.signOut().then(() => {
+                        alert("Logged out successfully!");
+                        window.location.href = "login page.html"; // Redirect to login page
+                    }).catch(error => {
+                        console.error("Logout Error", error);
+                    });
+                });
+            } else {
+                // No user logged in
+                document.getElementById("userEmail").textContent = "No user logged in";
+                document.getElementById("userUID").textContent = "";
+
+                // Show alert and don't open the profile modal if no user is logged in
+                profileBtn.addEventListener("click", () => {
+                    alert("Please Login, If registered");
+                });
+            }
+        });
+
+        // Close the profile modal
+        closeModal.onclick = () => {
+            modal.style.display = "none";
+        };
+
+        // Close the modal if clicked outside the modal content
+        window.onclick = (event) => {
+            if (event.target === modal) {
+                modal.style.display = "none";
+            }
+        };
+
+        async function addToCart(productId) {
+    const user = auth.currentUser;
+    if (user) {
+        const userId = user.uid;
+        const cartRef = doc(db, 'carts', userId); // Corrected Firestore reference
+
+        try {
+            const cartSnap = await getDoc(cartRef);
+            if (cartSnap.exists()) {
+                await updateDoc(cartRef, {
+                    items: arrayUnion(productId)
+                });
+                console.log("Product added to cart!");
+                alert("Product added to cart!");
+            } else {
+                await setDoc(cartRef, {
+                    items: [productId]
+                });
+                console.log("New cart created and product added!");
+                alert("Product added to cart!");
+            }
+        } catch (error) {
+            console.error("Error adding product to cart: ", error);
+            alert("Could not add product to cart. Please try again.");
+        }
+    } else {
+        alert("Please sign in to add products to your cart.");
+    }
+}
+
+// Attach event listeners to dynamically generated "Add to Cart" buttons
+document.addEventListener("click", (event) => {
+    if (event.target.classList.contains("add_to_cart")) {
+        const productId = event.target.getAttribute("data-product-id");
+        addToCart(productId);
+    }
+});
+
+        // async function addToCart(productId) {
+        //     const user = auth.currentUser;
+        //     if (user) {
+        //         const userId = user.uid;
+        //         const cartRef = db.collection('carts').doc(userId);
+
+        //         try {
+        //             const cartSnap = await cartRef.get();
+        //             if (cartSnap.exists) {
+        //                 await cartRef.update({
+        //                     items: firebase.firestore.FieldValue.arrayUnion(productId)
+        //                 });
+        //                 console.log("Product added to cart!");
+        //                 alert("Product added to cart!");
+        //             } else {
+        //                 await cartRef.set({
+        //                     items: [productId]
+        //                 });
+        //                 console.log("New cart created and product added!");
+        //                 alert("Product added to cart!");
+        //             }
+        //         } catch (error) {
+        //             console.error("Error adding product to cart: ", error);
+        //             alert("Could not add product to cart. Please try again.");
+        //         }
+        //     } else {
+        //         alert("Please sign in to add products to your cart.");
+        //     }
+        // }
+
+// async function fetchAllProducts() {
+//     try {
+//         const productsSnapshot = await getDocs(collection(db, 'products'));
+//         const productsGrid = document.getElementById("daily-products-grid");
+//         productsGrid.innerHTML = ''; // Clear previous products
+
+//         if (!productsSnapshot.empty) {
+//             productsSnapshot.forEach((doc) => {
+//                 const productData = doc.data();
+//                 productsGrid.innerHTML += `
+//                     <div class="product-card">
+//                         <a class="image-div" href="product-details.html?id=${doc.id}">
+//                             <img src="${productData.imageUrl}" alt="${productData.productName}">
+//                         </a>
+//                         <div class="info-div">
+//                             <h3>${productData.productName}</h3>
+//                             <p>Price: ₹${productData.productPrice}</p>
+//                             <p class="shopName">Shop: ${productData.shopName}</p>
+//                             <button class="add_to_cart" data-product-id="${doc.id}"><i class="fas fa-shopping-cart"></i> Add To Cart</button>
+//                         </div>
+//                     </div>`;
+//             });
+//         } else {
+//             productsGrid.innerHTML = "<p>No products found.</p>";
+//         }
+//     } catch (error) {
+//         console.error("Error fetching all products:", error);
+//     }
+// }
+
+async function fetchNearbyShops() {
+    onAuthStateChanged(auth, async (user) => {
+        if (user) {
+            try {
+                const customerRef = doc(db, 'customers', user.uid);
+                const customerDoc = await getDoc(customerRef);
+
+                if (customerDoc.exists()) {
+                    const customerData = customerDoc.data();
+                    const customerCity = customerData.address?.city?.toLowerCase(); // Lowercase the customer city
+
+                    if (!customerCity) return;
+
+                    // Fetch all retailers (since we can't do case-insensitive directly in Firestore)
+                    const retailerQuery = query(collection(db, 'retailers'));
+                    const retailerSnapshot = await getDocs(retailerQuery);
+
+                    const nearbyShopsGrid = document.getElementById("nearby-shops-grid");
+                    nearbyShopsGrid.innerHTML = '';
+
+                    if (!retailerSnapshot.empty) {
+                        let hasNearbyShops = false;
+
+                        retailerSnapshot.forEach((doc) => {
+                            const shopData = doc.data();
+                            const retailerCity = shopData.address?.city?.toLowerCase(); // Lowercase retailer city
+
+                            if (retailerCity === customerCity) {
+                                hasNearbyShops = true;
+                                const shopCard = document.createElement("div");
+                                shopCard.classList.add("shop-card");
+                                shopCard.innerHTML = `
+                                    <h3>${shopData.businessName || "Unnamed Shop"}</h3>
+                                    <p>City: ${shopData.address?.city || "Location Not Available"}</p>
+                                    <a href="#daily-products" style="width:100%;">
+                                        <button class="view-products" data-shop-id="${doc.id}">View Products</button>
+                                    </a>
+                                `;
+                                nearbyShopsGrid.appendChild(shopCard);
+                            }
+                        });
+
+                        if (!hasNearbyShops) {
+                            nearbyShopsGrid.innerHTML = "<p>No nearby shops found in your area.</p>";
+                        }
+
+                        // Event delegation for view products button
+                        nearbyShopsGrid.addEventListener('click', (event) => {
+                            if (event.target.classList.contains('view-products')) {
+                                const shopId = event.target.getAttribute('data-shop-id');
+                                const shopName = event.target.closest('.shop-card').querySelector('h3').textContent;
+                                filterProductsByShop(shopId, shopName);
+                            }
+                        });
+
+                    } else {
+                        nearbyShopsGrid.innerHTML = "<p>No nearby shops found in your area.</p>";
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching nearby shops:", error);
+            }
+        }
+    });
+}
+
+
+async function fetchAllProducts() {
+    const productsGrid = document.getElementById("daily-products-grid");
+    if (!productsGrid) {
+        console.error("Error: Products grid not found.");
+        return;
+    }
+
+    try {
+        const productsSnapshot = await getDocs(collection(db, 'products'));
+        productsGrid.innerHTML = ''; // Clear previous products
+
+        if (!productsSnapshot.empty) {
+            productsSnapshot.forEach((doc) => {
+                const productData = doc.data();
+                productsGrid.innerHTML += `
+                    <div class="product-card">
+                        <a class="image-div" href="product-details.html?id=${doc.id}">
+                            <img src="${productData.imageUrl}" alt="${productData.productName}">
+                        </a>
+                        <div class="info-div">
+                            <h3>${productData.productName}</h3>
+                            <p>Price: ₹${productData.productPrice}</p>
+                            <p class="shopName">Shop: ${productData.shopName}</p>
+                            <button class="add_to_cart" data-product-id="${doc.id}"><i class="fas fa-shopping-cart"></i> Add To Cart</button>
+                        </div>
+                    </div>`;
+            });
+        } else {
+            productsGrid.innerHTML = "<p>No products found.</p>";
+        }
+    } catch (error) {
+        console.error("Error fetching all products:", error);
+    }
+}
+
+        async function filterProductsByShop(shopId, shopName) {
+            const productsGrid = document.getElementById("daily-products-grid");
+            productsGrid.innerHTML = "Loading products...";
+
+            const productsSnapshot = await getDocs(query(collection(db, 'products'), where('retailerId', '==', shopId)));
+            productsGrid.innerHTML = "";
+
+            if(!productsSnapshot.empty){
+                productsSnapshot.forEach((doc)=>{
+                    const productData = doc.data();
+                    productsGrid.innerHTML += `
+                        <div class="product-card">
+                        <a class="image-div" href="product-details.html?id=${doc.id}">
+                            <img src="${productData.imageUrl}" alt="${productData.productName}">
+                        </a>
+                        <div class="info-div">
+                            <h3>${productData.productName}</h3>
+                            <p>Price: ₹${productData.productPrice}</p>
+                            <p class="shopName">Shop: ${productData.shopName}</p>
+                            <button class="add_to_cart" data-product-id="${doc.id}"><i class="fas fa-shopping-cart"></i> Add To Cart</button>
+                        </div>
+                    </div>`;
+                });
+            } else{
+                productsGrid.innerHTML = `<p>No products available for ${shopName}.</p>`;
+            }
+        }
+
+fetchAllProducts();
+fetchNearbyShops();
+    </script>
+</body>
+</html>
